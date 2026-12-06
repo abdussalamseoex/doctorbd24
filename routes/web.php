@@ -317,8 +317,11 @@ Route::prefix('admin')
         Route::delete('contact-messages/{contact_message}', [\App\Http\Controllers\Admin\AdminContactMessageController::class, 'destroy'])->name('contact-messages.destroy')->middleware('permission:manage users');
         
         // Blog Posts
-        Route::post('blog-posts/bulk-action', [\App\Http\Controllers\Admin\AdminBlogController::class, 'bulkAction'])->name('blog-posts.bulk-action');
-        Route::post('blog-posts/upload-image', [\App\Http\Controllers\Admin\AdminBlogController::class, 'uploadImage'])->name('blog-posts.upload-image');
+        Route::post('blog-posts/bulk-action', [\App\Http\Controllers\Admin\AdminBlogController::class, 'bulkAction'])->name('blog-posts.bulk-action')->middleware('permission:manage blog');
+        Route::post('blog-posts/upload-image', [\App\Http\Controllers\Admin\AdminBlogController::class, 'uploadImage'])->name('blog-posts.upload-image')->middleware('permission:manage blog');
+        Route::delete('blog-posts/empty-trash', [\App\Http\Controllers\Admin\AdminBlogController::class, 'emptyTrash'])->name('blog-posts.empty-trash')->middleware('permission:manage blog');
+        Route::post('blog-posts/{id}/restore', [\App\Http\Controllers\Admin\AdminBlogController::class, 'restore'])->name('blog-posts.restore')->middleware('permission:manage blog');
+        Route::delete('blog-posts/{id}/force-delete', [\App\Http\Controllers\Admin\AdminBlogController::class, 'forceDelete'])->name('blog-posts.force-delete')->middleware('permission:manage blog');
         Route::resource('blog-posts', \App\Http\Controllers\Admin\AdminBlogController::class)->middleware('permission:manage blog');
 
         // Blog Categories

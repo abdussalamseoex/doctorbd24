@@ -8,7 +8,7 @@
     showBulkConfirm: false,
     bulkAction: '',
     toggleAll() { 
-        this.selectedIds = this.selectAll ? [{{ $posts->pluck('id')->join(',') }}] : []; 
+        this.selectedIds = this.selectAll ? @js($posts->pluck('id')->map(fn($id) => (string) $id)->values()) : []; 
     },
     confirmBulk() {
         if (!this.bulkAction) return;
@@ -68,7 +68,32 @@
             <span>Draft</span>
             <span class="text-xs px-2 py-0.5 rounded-full {{ ($status ?? '') === 'draft' ? 'bg-white/20 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300' }}">{{ $counts['draft'] ?? 0 }}</span>
         </a>
+
+        <a href="{{ route('admin.blog-posts.index', array_merge(request()->except('status', 'page'), ['status' => 'trash'])) }}"
+           class="px-4 py-2 rounded-xl transition-colors flex items-center gap-2 {{ ($status ?? '') === 'trash' ? 'bg-red-600 text-white font-semibold shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800' }}">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <span>Trash</span>
+            <span class="text-xs px-2 py-0.5 rounded-full {{ ($status ?? '') === 'trash' ? 'bg-white/20 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300' }}">{{ $counts['trash'] ?? 0 }}</span>
+        </a>
     </div>
+
+    @if(($status ?? '') === 'trash')
+    <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/60 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="text-xs text-red-800 dark:text-red-300 space-y-0.5">
+            <p class="font-bold text-sm">Trash Bin</p>
+            <p>Deleted posts still reserve their URL slugs while in Trash. Permanently delete them to free up their slugs for reuse, or restore them.</p>
+        </div>
+        @if(($counts['trash'] ?? 0) > 0)
+        <form action="{{ route('admin.blog-posts.empty-trash') }}" method="POST" onsubmit="return confirm('Permanently delete ALL {{ $counts['trash'] }} trashed post(s)? This cannot be undone and will free all their slugs.');">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap">
+                Empty Trash ({{ $counts['trash'] }})
+            </button>
+        </form>
+        @endif
+    </div>
+    @endif
 
     {{-- Filter & Search Bar --}}
     <div class="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row gap-4 justify-between items-center">
@@ -121,9 +146,14 @@
         <div class="flex items-center gap-3">
             <select x-model="bulkAction" class="bg-gray-800 dark:bg-gray-100 border-gray-700 dark:border-gray-300 rounded-lg text-xs py-1.5 focus:ring-violet-500 dark:text-gray-900">
                 <option value="">Select Action</option>
-                <option value="delete">Delete Selected</option>
-                <option value="publish">Publish Selected</option>
-                <option value="draft">Move to Draft</option>
+                @if(($status ?? '') === 'trash')
+                    <option value="restore">Restore Selected</option>
+                    <option value="force_delete">Delete Permanently</option>
+                @else
+                    <option value="delete">Move to Trash</option>
+                    <option value="publish">Publish Selected</option>
+                    <option value="draft">Move to Draft</option>
+                @endif
             </select>
             <button @click="confirmBulk" class="bg-violet-600 hover:bg-violet-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-all">Apply</button>
         </div>
@@ -136,7 +166,10 @@
                 <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
             </div>
             <h3 class="text-xl font-black text-gray-900 dark:text-white mb-2 uppercase tracking-tight">Are you sure?</h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-8">You are about to <span class="font-bold text-red-600 dark:text-red-400" x-text="bulkAction"></span> <span x-text="selectedIds.length"></span> items. This action cannot be undone.</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-8">
+                You are about to <span class="font-bold text-red-600 dark:text-red-400" x-text="bulkAction.replace('_', ' ')"></span> <span x-text="selectedIds.length"></span> item(s).
+                <span x-show="bulkAction === 'force_delete'">This action cannot be undone.</span>
+            </p>
             
             <form action="{{ route('admin.blog-posts.bulk-action') }}" method="POST">
                 @csrf
@@ -182,10 +215,17 @@
                                 <div class="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-sm flex-shrink-0">📰</div>
                             @endif
                             <div class="min-w-0">
-                                <a href="{{ route('admin.blog-posts.edit', $post->id) }}" class="font-bold text-gray-800 dark:text-gray-100 text-xs hover:text-violet-600 dark:hover:text-violet-400 line-clamp-1">
-                                    {{ $post->title }}
-                                </a>
-                                <p class="text-[11px] text-gray-400 mt-0.5">by {{ $post->author->name ?? 'Admin' }}</p>
+                                @if($post->trashed())
+                                    <span class="font-bold text-gray-800 dark:text-gray-100 text-xs line-clamp-1">
+                                        {{ $post->title }}
+                                    </span>
+                                    <p class="text-[11px] text-gray-400 mt-0.5 truncate">/{{ $post->slug }} · by {{ $post->author->name ?? 'Admin' }}</p>
+                                @else
+                                    <a href="{{ route('admin.blog-posts.edit', $post->id) }}" class="font-bold text-gray-800 dark:text-gray-100 text-xs hover:text-violet-600 dark:hover:text-violet-400 line-clamp-1">
+                                        {{ $post->title }}
+                                    </a>
+                                    <p class="text-[11px] text-gray-400 mt-0.5">by {{ $post->author->name ?? 'Admin' }}</p>
+                                @endif
                             </div>
                         </div>
                     </td>
@@ -204,7 +244,16 @@
 
                     {{-- Status & Schedule Column --}}
                     <td class="px-4 py-3.5">
-                        @if($post->is_scheduled)
+                        @if($post->trashed())
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 text-xs font-bold border border-red-200 dark:border-red-800/60 shadow-sm">
+                                    Trashed
+                                </span>
+                                <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                    Deleted: {{ $post->deleted_at->format('d M, Y h:i A') }}
+                                </div>
+                            </div>
+                        @elseif($post->is_scheduled)
                             <div>
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-bold border border-amber-200 dark:border-amber-800/60 shadow-sm">
                                     <svg class="w-3.5 h-3.5 animate-pulse text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -244,24 +293,40 @@
                     {{-- Actions Column --}}
                     <td class="px-4 py-3.5 text-right">
                         <div class="flex items-center justify-end gap-1.5">
-                            @if($post->is_live)
-                                <a href="{{ route('blog.show', $post->slug) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-xs hover:bg-emerald-100 dark:hover:bg-emerald-800/40 font-semibold transition-colors flex items-center gap-1" title="View live article on website">
-                                    Live ↗
-                                </a>
+                            @if($post->trashed())
+                                <form action="{{ route('admin.blog-posts.restore', $post->id) }}" method="POST" class="inline">
+                                    @csrf
+                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-xs hover:bg-emerald-100 dark:hover:bg-emerald-800/40 font-semibold transition-colors">
+                                        Restore
+                                    </button>
+                                </form>
+                                <form action="{{ route('admin.blog-posts.force-delete', $post->id) }}" method="POST" class="inline" onsubmit="return confirm('Permanently delete this post? This cannot be undone and will free its slug for reuse.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs hover:bg-red-100 dark:hover:bg-red-800/40 font-semibold transition-colors">
+                                        Delete Permanently
+                                    </button>
+                                </form>
                             @else
-                                <a href="{{ route('blog.show', ['slug' => $post->slug, 'preview' => 'admin']) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 text-xs hover:bg-amber-100 dark:hover:bg-amber-800/40 font-semibold transition-colors flex items-center gap-1" title="Review article before release">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                    Preview
+                                @if($post->is_live)
+                                    <a href="{{ route('blog.show', $post->slug) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-xs hover:bg-emerald-100 dark:hover:bg-emerald-800/40 font-semibold transition-colors flex items-center gap-1" title="View live article on website">
+                                        Live ↗
+                                    </a>
+                                @else
+                                    <a href="{{ route('blog.show', ['slug' => $post->slug, 'preview' => 'admin']) }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 text-xs hover:bg-amber-100 dark:hover:bg-amber-800/40 font-semibold transition-colors flex items-center gap-1" title="Review article before release">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                        Preview
+                                    </a>
+                                @endif
+
+                                <a href="{{ route('admin.blog-posts.edit', $post->id) }}" class="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 text-xs hover:bg-sky-100 dark:hover:bg-sky-800/40 font-semibold transition-colors">
+                                    Edit
                                 </a>
+
+                                <button type="button" onclick="confirmDelete('{{ route('admin.blog-posts.destroy', $post->id) }}', 'Move this blog post to Trash?')" class="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs hover:bg-red-100 dark:hover:bg-red-800/40 font-semibold transition-colors">
+                                    Delete
+                                </button>
                             @endif
-
-                            <a href="{{ route('admin.blog-posts.edit', $post->id) }}" class="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 text-xs hover:bg-sky-100 dark:hover:bg-sky-800/40 font-semibold transition-colors">
-                                Edit
-                            </a>
-
-                            <button type="button" onclick="confirmDelete('{{ route('admin.blog-posts.destroy', $post->id) }}', 'Delete this blog post?')" class="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs hover:bg-red-100 dark:hover:bg-red-800/40 font-semibold transition-colors">
-                                Delete
-                            </button>
                         </div>
                     </td>
                 </tr>

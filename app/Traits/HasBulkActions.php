@@ -38,21 +38,35 @@ trait HasBulkActions
 
             case 'publish':
             case 'activate':
+                $publishUpdates = [];
+                if (\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'status')) {
+                    $publishUpdates['status'] = 'published';
+                }
                 if (\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'published_at')) {
-                    $this->model::whereIn('id', $ids)->update(['published_at' => now()]);
+                    $publishUpdates['published_at'] = now();
                 }
                 if (\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'active')) {
-                    $this->model::whereIn('id', $ids)->update(['active' => true]);
+                    $publishUpdates['active'] = true;
+                }
+                if (!empty($publishUpdates)) {
+                    $this->model::whereIn('id', $ids)->update($publishUpdates);
                 }
                 return back()->with('success', count($ids) . ' items published/activated.');
 
             case 'draft':
             case 'deactivate':
+                $draftUpdates = [];
+                if (\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'status')) {
+                    $draftUpdates['status'] = 'draft';
+                }
                 if (\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'published_at')) {
-                    $this->model::whereIn('id', $ids)->update(['published_at' => null]);
+                    $draftUpdates['published_at'] = null;
                 }
                 if (\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'active')) {
-                    $this->model::whereIn('id', $ids)->update(['active' => false]);
+                    $draftUpdates['active'] = false;
+                }
+                if (!empty($draftUpdates)) {
+                    $this->model::whereIn('id', $ids)->update($draftUpdates);
                 }
                 return back()->with('success', count($ids) . ' items moved to draft/deactivated.');
 

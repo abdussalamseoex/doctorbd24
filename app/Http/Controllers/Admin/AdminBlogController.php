@@ -25,17 +25,21 @@ class AdminBlogController extends Controller
             'published' => (clone $baseQuery)->published()->count(),
             'scheduled' => (clone $baseQuery)->scheduled()->count(),
             'draft'     => (clone $baseQuery)->drafted()->count(),
+            'trash'     => (clone $baseQuery)->onlyTrashed()->count(),
         ];
 
-        $query = (clone $baseQuery)->with('category', 'author');
-
         $status = $request->query('status', 'all');
-        if ($status === 'published') {
-            $query->published();
-        } elseif ($status === 'scheduled') {
-            $query->scheduled();
-        } elseif ($status === 'draft') {
-            $query->drafted();
+        if ($status === 'trash') {
+            $query = (clone $baseQuery)->onlyTrashed()->with('category', 'author');
+        } else {
+            $query = (clone $baseQuery)->with('category', 'author');
+            if ($status === 'published') {
+                $query->published();
+            } elseif ($status === 'scheduled') {
+                $query->scheduled();
+            } elseif ($status === 'draft') {
+                $query->drafted();
+            }
         }
 
         if ($request->filled('search')) {
@@ -51,7 +55,9 @@ class AdminBlogController extends Controller
             $perPage = 20;
         }
 
-        $posts = $query->latest('id')->paginate($perPage)->withQueryString();
+        $posts = ($status === 'trash' ? $query->latest('deleted_at') : $query->latest('id'))
+            ->paginate($perPage)
+            ->withQueryString();
 
         return view('admin.blog.index', compact('posts', 'counts', 'status'));
     }
@@ -64,6 +70,13 @@ class AdminBlogController extends Controller
 
     public function store(Request $request)
     {
+        $rawSlug = trim((string) $request->input('slug', ''));
+        if ($rawSlug !== '' && BlogPost::onlyTrashed()->where('slug', $rawSlug)->exists()) {
+            return redirect()->back()->withInput()->withErrors([
+                'slug' => 'This slug is currently used by a post in Trash. Permanently delete or restore that post from the Trash tab to reuse this slug.',
+            ]);
+        }
+
         $validated = $request->validate([
             'title'            => ['required','string','max:255'],
             'slug'             => ['nullable','string','max:255','unique:blog_posts,slug'],
@@ -76,7 +89,7 @@ class AdminBlogController extends Controller
         ]);
 
         if (empty($validated['slug'])) {
-            $validated['slug'] = Str::slug($validated['title']);
+            $validated['slug'] = $this->generateUniqueSlug($validated['title']);
         }
         $validated['user_id'] = auth()->id();
         
@@ -86,9 +99,7 @@ class AdminBlogController extends Controller
 
         $status = $validated['status'];
         if ($status === 'published') {
-            $validated['published_at'] = !empty($validated['published_at'])
-                ? \Carbon\Carbon::parse($validated['published_at'])
-                : now();
+            $validated['published_at'] = now();
         } elseif ($status === 'scheduled') {
             if (empty($validated['published_at'])) {
                 return redirect()->back()->withInput()->withErrors(['published_at' => 'Please select a date and time for scheduling.']);
@@ -125,6 +136,13 @@ class AdminBlogController extends Controller
         if (!auth()->user()->hasRole('admin') && $blogPost->user_id !== auth()->id()) {
             abort(403);
         }
+
+        $rawSlug = trim((string) $request->input('slug', ''));
+        if ($rawSlug !== '' && BlogPost::onlyTrashed()->where('slug', $rawSlug)->where('id', '!=', $blogPost->id)->exists()) {
+            return redirect()->back()->withInput()->withErrors([
+                'slug' => 'This slug is currently used by a post in Trash. Permanently delete or restore that post from the Trash tab to reuse this slug.',
+            ]);
+        }
         
         $validated = $request->validate([
             'title'            => ['required','string','max:255'],
@@ -137,12 +155,12 @@ class AdminBlogController extends Controller
             'image'            => ['nullable','image','mimes:jpeg,png,webp','max:2048'],
         ]);
 
-        if (empty($request->slug)) {
-            if (empty($blogPost->slug)) {
-                $validated['slug'] = Str::slug($validated['title']);
-            }
+        if ($rawSlug === '') {
+            $validated['slug'] = !empty($blogPost->slug)
+                ? $blogPost->slug
+                : $this->generateUniqueSlug($validated['title'], $blogPost->id);
         } else {
-            $validated['slug'] = $request->slug;
+            $validated['slug'] = $rawSlug;
         }
 
         if ($request->hasFile('image')) {
@@ -155,18 +173,19 @@ class AdminBlogController extends Controller
 
         $status = $validated['status'];
         if ($status === 'published') {
-            if (!empty($validated['published_at'])) {
-                $validated['published_at'] = \Carbon\Carbon::parse($validated['published_at']);
-            } elseif ($blogPost->published_at) {
+            if ($blogPost->published_at && $blogPost->published_at->isPast()) {
                 $validated['published_at'] = $blogPost->published_at;
             } else {
                 $validated['published_at'] = now();
             }
         } elseif ($status === 'scheduled') {
-            if (empty($validated['published_at'])) {
+            if (!empty($validated['published_at'])) {
+                $validated['published_at'] = \Carbon\Carbon::parse($validated['published_at']);
+            } elseif ($blogPost->published_at && $blogPost->published_at->isFuture()) {
+                $validated['published_at'] = $blogPost->published_at;
+            } else {
                 return redirect()->back()->withInput()->withErrors(['published_at' => 'Please select a date and time for scheduling.']);
             }
-            $validated['published_at'] = \Carbon\Carbon::parse($validated['published_at']);
         } else {
             $validated['status'] = 'draft';
             $validated['published_at'] = null;
@@ -187,8 +206,6 @@ class AdminBlogController extends Controller
         return redirect()->route('admin.blog-posts.index')->with('success', 'Post updated successfully.');
     }
 
-
-
     public function destroy(BlogPost $blogPost)
     {
         if (!auth()->user()->hasRole('admin') && $blogPost->user_id !== auth()->id()) {
@@ -196,7 +213,139 @@ class AdminBlogController extends Controller
         }
         
         $blogPost->delete();
-        return redirect()->route('admin.blog-posts.index')->with('success', 'Post deleted.');
+        return redirect()->route('admin.blog-posts.index')->with('success', 'Post moved to Trash.');
+    }
+
+    public function restore($id)
+    {
+        $blogPost = BlogPost::onlyTrashed()->findOrFail($id);
+        if (!auth()->user()->hasRole('admin') && $blogPost->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        $blogPost->restore();
+        return redirect()->route('admin.blog-posts.index', ['status' => 'trash'])->with('success', 'Post restored successfully.');
+    }
+
+    public function forceDelete($id)
+    {
+        $blogPost = BlogPost::onlyTrashed()->findOrFail($id);
+        if (!auth()->user()->hasRole('admin') && $blogPost->user_id !== auth()->id()) {
+            abort(403);
+        }
+
+        $this->purgePost($blogPost);
+        return redirect()->route('admin.blog-posts.index', ['status' => 'trash'])->with('success', 'Post permanently deleted. Its slug is now available for reuse.');
+    }
+
+    public function emptyTrash()
+    {
+        $query = BlogPost::onlyTrashed();
+        if (!auth()->user()->hasRole('admin')) {
+            $query->where('user_id', auth()->id());
+        }
+
+        $trashedPosts = $query->with('seoMeta')->get();
+        $count = $trashedPosts->count();
+
+        foreach ($trashedPosts as $post) {
+            $this->purgePost($post);
+        }
+
+        return redirect()->route('admin.blog-posts.index', ['status' => 'trash'])->with('success', "{$count} trashed post(s) permanently deleted.");
+    }
+
+    public function bulkAction(Request $request)
+    {
+        $action = $request->input('action');
+        $ids = $request->input('ids', []);
+
+        if (empty($ids)) {
+            return back()->with('error', 'No items selected.');
+        }
+
+        $isAdmin = auth()->user()->hasRole('admin');
+
+        switch ($action) {
+            case 'delete':
+                $query = BlogPost::whereIn('id', $ids);
+                if (!$isAdmin) $query->where('user_id', auth()->id());
+                $count = $query->count();
+                $query->delete();
+                return back()->with('success', "{$count} post(s) moved to Trash.");
+
+            case 'publish':
+                $query = BlogPost::whereIn('id', $ids);
+                if (!$isAdmin) $query->where('user_id', auth()->id());
+                $posts = $query->get();
+                foreach ($posts as $post) {
+                    $post->status = 'published';
+                    if (!$post->published_at || $post->published_at->isFuture()) {
+                        $post->published_at = now();
+                    }
+                    $post->save();
+                }
+                return back()->with('success', $posts->count() . ' post(s) published.');
+
+            case 'draft':
+                $query = BlogPost::whereIn('id', $ids);
+                if (!$isAdmin) $query->where('user_id', auth()->id());
+                $count = $query->update(['status' => 'draft', 'published_at' => null]);
+                return back()->with('success', "{$count} post(s) moved to Draft.");
+
+            case 'restore':
+                $query = BlogPost::onlyTrashed()->whereIn('id', $ids);
+                if (!$isAdmin) $query->where('user_id', auth()->id());
+                $count = $query->count();
+                $query->restore();
+                return back()->with('success', "{$count} post(s) restored.");
+
+            case 'force_delete':
+                $query = BlogPost::onlyTrashed()->whereIn('id', $ids)->with('seoMeta');
+                if (!$isAdmin) $query->where('user_id', auth()->id());
+                $posts = $query->get();
+                foreach ($posts as $post) {
+                    $this->purgePost($post);
+                }
+                return back()->with('success', $posts->count() . ' post(s) permanently deleted.');
+
+            default:
+                return back()->with('error', 'Unsupported bulk action.');
+        }
+    }
+
+    protected function purgePost(BlogPost $post): void
+    {
+        if ($post->image) {
+            Storage::disk('public')->delete($post->image);
+        }
+
+        if ($post->seoMeta) {
+            if ($post->seoMeta->og_image && !Str::startsWith($post->seoMeta->og_image, 'http')) {
+                Storage::disk('public')->delete($post->seoMeta->og_image);
+            }
+            $post->seoMeta->delete();
+        }
+
+        $post->forceDelete();
+    }
+
+    protected function generateUniqueSlug(string $title, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($title) ?: 'post-' . Str::lower(Str::random(6));
+        $slug = $base;
+        $counter = 1;
+
+        while (
+            BlogPost::withTrashed()
+                ->where('slug', $slug)
+                ->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
+            $slug = $base . '-' . $counter++;
+        }
+
+        return $slug;
     }
 
     public function show(BlogPost $blogPost)

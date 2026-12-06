@@ -55,6 +55,7 @@ class BlogPostImport implements ToModel, WithHeadingRow, SkipsOnError, SkipsOnFa
             'slug'             => $finalSlug,
             'excerpt'          => $row['excerpt'] ?? null,
             'body'             => $row['body'] ?? $row['content'] ?? $row['post_content'] ?? '',
+            'status'           => 'published',
             'published_at'     => now(),
         ]);
     }
