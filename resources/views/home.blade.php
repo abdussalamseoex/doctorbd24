@@ -441,7 +441,7 @@
          }">
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">📍 বিভাগ অনুযায়ী খোঁজা</h2>
+            <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">📍 {{ __("Browse by Division") }}</h2>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ __("Find doctors, hospitals & ambulances by division, district, or area") }}</p>
         </div>
         {{-- Service Switcher Tabs --}}
@@ -471,7 +471,6 @@
             $divNameEn = $div->getTranslation('name', 'en') ?: $div->name;
             $divNameBn = $div->getTranslation('name', 'bn') ?: $divNameEn;
             $displayDivName = $isBn ? $divNameBn : ($divNameEn === 'Chittagong' ? 'Chattogram' : $divNameEn);
-            $subDivName = $isBn ? ($divNameEn === 'Chittagong' ? 'Chattogram' : $divNameEn) : $divNameBn;
         @endphp
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm hover:shadow-md border border-gray-100 dark:border-gray-700 hover:border-sky-300 dark:hover:border-sky-600 transition-all flex flex-col justify-between">
             <div>
@@ -482,7 +481,6 @@
                         <h3 class="font-bold text-gray-800 dark:text-gray-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors text-base leading-tight">
                             {{ $displayDivName }}
                         </h3>
-                        <span class="text-xs text-gray-400">{{ $subDivName }}</span>
                     </a>
                     <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 whitespace-nowrap">
                         {{ $div->districts->count() }} {{ __("Districts") }}
@@ -664,7 +662,7 @@
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
         <div>
-            <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">🩺 রোগ অনুযায়ী কোন ডাক্তার</h2>
+            <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">🩺 {{ __("Find Doctors by Symptom") }}</h2>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ __("Match common health symptoms to the right specialist and medical guide") }}</p>
         </div>
         <a href="{{ $lroute('symptom-checker.index') }}" class="text-sm text-sky-600 dark:text-sky-400 hover:underline font-semibold whitespace-nowrap">
@@ -690,10 +688,7 @@
                     </div>
                     <div class="min-w-0">
                         <h3 class="font-bold text-gray-800 dark:text-gray-100 text-base leading-snug">
-                            {{ $guide['title_bn'] }}
-                            @if(!$isBn)
-                                <span class="text-xs font-medium text-gray-400 block">{{ $guide['title_en'] }}</span>
-                            @endif
+                            {{ $isBn ? $guide['title_bn'] : $guide['title_en'] }}
                         </h3>
                         <span class="inline-block mt-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 px-2 py-0.5 rounded-full">
                             {{ $isBn ? $guide['specialty_bn'] : $guide['specialty_en'] }}
@@ -825,7 +820,7 @@
 @if($patientReviews->isNotEmpty())
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
     <div class="mb-6">
-        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">💬 রোগীর মতামত</h2>
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100">💬 {{ __("Patient Reviews") }}</h2>
         <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ __("Verified reviews shared by real patients") }}</p>
     </div>
 
@@ -908,7 +903,7 @@
     ] : [
         [
             'q' => 'How do I find the right specialist doctor on DoctorBD24?',
-            'a' => 'Use the homepage search box to filter by specialty, doctor name, division, district, or area. You can also browse via "Find by Specialty" or "রোগ অনুযায়ী কোন ডাক্তার" to jump straight to relevant specialists.',
+            'a' => 'Use the homepage search box to filter by specialty, doctor name, division, district, or area. You can also browse via "Find by Specialty" or "Find Doctors by Symptom" to jump straight to relevant specialists.',
         ],
         [
             'q' => 'How do I book an appointment or get a chamber serial?',
@@ -916,7 +911,7 @@
         ],
         [
             'q' => 'Where can I find verified hospital and emergency ambulance details?',
-            'a' => 'Switch to Hospitals or Ambulance in the navigation bar or the "বিভাগ অনুযায়ী খোঁজা" section to browse by division, district, and area. For urgent emergencies, tap any number in the Emergency Hotline panel on the homepage.',
+            'a' => 'Switch to Hospitals or Ambulance in the navigation bar or the "Browse by Division" section to browse by division, district, and area. For urgent emergencies, tap any number in the Emergency Hotline panel on the homepage.',
         ],
         [
             'q' => 'How can a doctor or hospital claim or list their profile?',
