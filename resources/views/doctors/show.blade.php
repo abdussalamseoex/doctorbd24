@@ -118,11 +118,13 @@
 
                         {{-- Compact Stats Row (Fixed Alignment) --}}
                         <div class="flex flex-wrap items-center gap-y-2 gap-x-5 mt-4">
+                            @if(($doctor->experience_years ?? 0) > 0)
                             <div class="flex items-center gap-1.5" title="{{ __('Experience') }}">
                                 <span class="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-900/30 flex items-center justify-center text-sky-600 text-xs leading-none">📅</span>
                                 <span class="text-[13px] font-black text-gray-700 dark:text-gray-200 leading-none">{{ $doctor->experience_years }}+</span>
                                 <span class="text-[10px] uppercase font-bold text-gray-400 tracking-tighter leading-none">{{ __('Years') }}</span>
                             </div>
+                            @endif
                             <div class="flex items-center gap-1.5" title="{{ __('Rating') }}">
                                 <span class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center text-amber-500 text-xs leading-none">⭐</span>
                                 <span class="text-[13px] font-black text-gray-700 dark:text-gray-200 leading-none">{{ $doctor->average_rating ?: '—' }}</span>

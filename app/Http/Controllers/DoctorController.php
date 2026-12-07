@@ -111,9 +111,11 @@ class DoctorController extends Controller
             } else {
                 $title = "{$doctorName} — {$primarySpecialty} in {$locationName}";
             }
-            $desc = "{$doctorName} is a {$doctorDesignation}" .
+            $roleLabel = $doctorDesignation ?: $primarySpecialty;
+            $expText = ((int) $doctor->experience_years > 0) ? " {$doctor->experience_years} years of experience." : '';
+            $desc = "{$doctorName} is a {$roleLabel}" .
                     ($spNames ? " specializing in {$spNames}" : '') .
-                    ". {$doctor->experience_years} years of experience. Find chamber locations, visiting hours & contact.";
+                    ".{$expText} Find chamber locations, visiting hours & contact.";
         }
 
         $seo = $doctor->seoMeta;
