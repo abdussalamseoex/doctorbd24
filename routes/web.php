@@ -19,7 +19,7 @@ Route::name('api.')->prefix('api')->group(function () {
     Route::get('/districts', [\App\Http\Controllers\Api\LocationController::class, 'getDistricts'])->name('districts');
     Route::get('/areas', [\App\Http\Controllers\Api\LocationController::class, 'getAreas'])->name('areas');
     Route::get('/areas/{area}', [\App\Http\Controllers\Api\LocationController::class, 'show'])->name('areas.show');
-    Route::get('/medicines/autocomplete', [\App\Http\Controllers\MedicineController::class, 'autocomplete'])->name('medicines.autocomplete');
+    Route::get('/medicines/autocomplete', [\App\Http\Controllers\MedicineController::class, 'autocomplete'])->middleware('throttle:60,1')->name('medicines.autocomplete');
     Route::get('/v1/medicines', [\App\Http\Controllers\MedicineController::class, 'apiV1Index'])->middleware('throttle:60,1')->name('v1.medicines');
 });
 
@@ -115,11 +115,11 @@ $publicRoutes = function () {
 
         // Medicines Directory (DGDA Register Based)
         Route::get('/medicines', [\App\Http\Controllers\MedicineController::class, 'index'])->name('medicines.index');
-        Route::get('/medicines/all', [\App\Http\Controllers\MedicineController::class, 'all'])->name('medicines.all');
+        Route::get('/medicines/all', [\App\Http\Controllers\MedicineController::class, 'all'])->middleware('throttle:60,1')->name('medicines.all');
         Route::get('/medicine/{slug}', [\App\Http\Controllers\MedicineController::class, 'show'])->name('medicines.show');
-        Route::get('/generics', [\App\Http\Controllers\MedicineController::class, 'genericsIndex'])->name('medicines.generics.index');
+        Route::get('/generics', [\App\Http\Controllers\MedicineController::class, 'genericsIndex'])->middleware('throttle:60,1')->name('medicines.generics.index');
         Route::get('/generic/{slug}', [\App\Http\Controllers\MedicineController::class, 'genericShow'])->name('medicines.generics.show');
-        Route::get('/companies', [\App\Http\Controllers\MedicineController::class, 'companiesIndex'])->name('medicines.companies.index');
+        Route::get('/companies', [\App\Http\Controllers\MedicineController::class, 'companiesIndex'])->middleware('throttle:60,1')->name('medicines.companies.index');
         Route::get('/company/{slug}', [\App\Http\Controllers\MedicineController::class, 'companyShow'])->name('medicines.companies.show');
     });
 
@@ -140,8 +140,8 @@ Route::get('/sitemap/hospitals.xml', [\App\Http\Controllers\SitemapController::c
 Route::get('/sitemap/ambulances.xml', [\App\Http\Controllers\SitemapController::class, 'ambulances']);
 Route::get('/sitemap/blog.xml', [\App\Http\Controllers\SitemapController::class, 'blog']);
 Route::get('/sitemap/diseases.xml', [\App\Http\Controllers\SitemapController::class, 'diseases']);
-Route::get('/sitemap/medicines.xml', [\App\Http\Controllers\SitemapController::class, 'medicines']);
-Route::get('/sitemap/medicines-{page}.xml', [\App\Http\Controllers\SitemapController::class, 'medicines'])->whereNumber('page');
+Route::get('/sitemap/medicines.xml', [\App\Http\Controllers\SitemapController::class, 'medicines'])->middleware('throttle:20,1');
+Route::get('/sitemap/medicines-{page}.xml', [\App\Http\Controllers\SitemapController::class, 'medicines'])->whereNumber('page')->middleware('throttle:20,1');
 Route::get('/sitemap/pages-en.xml', [\App\Http\Controllers\SitemapController::class, 'pagesEn']);
 Route::get('/sitemap/pages-bn.xml', [\App\Http\Controllers\SitemapController::class, 'pagesBn']);
 

@@ -8,6 +8,7 @@ use App\Models\MedicineCompany;
 use App\Models\MedicineGeneric;
 use Artesaos\SEOTools\Facades\SEOTools;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class MedicineController extends Controller
@@ -28,87 +29,108 @@ class MedicineController extends Controller
         SEOTools::opengraph()->setUrl(url()->current());
         SEOTools::opengraph()->addProperty('type', 'website');
 
-        $categories = MedicineCategory::withCount(['medicines' => fn ($q) => $q->where('is_published', true)->where('is_veterinary', false)])
-            ->where('is_active', true)
-            ->get();
+        $payload = Cache::remember('medicines_index_payload_v1', 3600, function () {
+            $categories = MedicineCategory::withCount(['medicines' => fn ($q) => $q->where('is_published', true)->where('is_veterinary', false)])
+                ->where('is_active', true)
+                ->get();
 
-        // Dosage form counts for the 6 browse tiles (Human medicines only)
-        $formCountsRaw = Medicine::where('is_published', true)
-            ->where('is_veterinary', false)
-            ->whereNotNull('dosage_form')
-            ->select('dosage_form', DB::raw('COUNT(*) as total'))
-            ->groupBy('dosage_form')
-            ->pluck('total', 'dosage_form');
+            $formCountsRaw = Medicine::where('is_published', true)
+                ->where('is_veterinary', false)
+                ->whereNotNull('dosage_form')
+                ->select('dosage_form', DB::raw('COUNT(*) as total'))
+                ->groupBy('dosage_form')
+                ->pluck('total', 'dosage_form');
 
-        $dosageForms = [
-            ['name' => 'Tablet', 'bn' => 'ট্যাবলেট', 'match' => 'Tablet', 'count' => $this->sumMatchingForms($formCountsRaw, ['tablet'])],
-            ['name' => 'Capsule', 'bn' => 'ক্যাপসুল', 'match' => 'Capsule', 'count' => $this->sumMatchingForms($formCountsRaw, ['capsule'])],
-            ['name' => 'Syrup', 'bn' => 'সিরাপ', 'match' => 'Syrup', 'count' => $this->sumMatchingForms($formCountsRaw, ['syrup', 'suspension'])],
-            ['name' => 'Injection', 'bn' => 'ইনজেকশন', 'match' => 'Injection', 'count' => $this->sumMatchingForms($formCountsRaw, ['injection', 'infusion'])],
-            ['name' => 'Cream', 'bn' => 'ক্রিম / মলম', 'match' => 'Cream', 'count' => $this->sumMatchingForms($formCountsRaw, ['cream', 'ointment', 'gel'])],
-            ['name' => 'Drop', 'bn' => 'ড্রপ', 'match' => 'Drop', 'count' => $this->sumMatchingForms($formCountsRaw, ['drop'])],
-        ];
+            $dosageForms = [
+                ['name' => 'Tablet', 'bn' => 'ট্যাবলেট', 'match' => 'Tablet', 'count' => $this->sumMatchingForms($formCountsRaw, ['tablet'])],
+                ['name' => 'Capsule', 'bn' => 'ক্যাপসুল', 'match' => 'Capsule', 'count' => $this->sumMatchingForms($formCountsRaw, ['capsule'])],
+                ['name' => 'Syrup', 'bn' => 'সিরাপ', 'match' => 'Syrup', 'count' => $this->sumMatchingForms($formCountsRaw, ['syrup', 'suspension'])],
+                ['name' => 'Injection', 'bn' => 'ইনজেকশন', 'match' => 'Injection', 'count' => $this->sumMatchingForms($formCountsRaw, ['injection', 'infusion'])],
+                ['name' => 'Cream', 'bn' => 'ক্রিম / মলম', 'match' => 'Cream', 'count' => $this->sumMatchingForms($formCountsRaw, ['cream', 'ointment', 'gel'])],
+                ['name' => 'Drop', 'bn' => 'ড্রপ', 'match' => 'Drop', 'count' => $this->sumMatchingForms($formCountsRaw, ['drop'])],
+            ];
 
-        // Popular medicines: prefer priced human allopathic medicines marked popular or first priced ones
-        $popularMedicines = Medicine::with(['company', 'generic', 'category'])
-            ->where('is_published', true)
-            ->where('is_veterinary', false)
-            ->orderByDesc('is_popular')
-            ->orderByRaw("CASE WHEN price_status = 'ok' AND unit_price IS NOT NULL THEN 0 ELSE 1 END")
-            ->orderBy('id')
-            ->take(6)
-            ->get();
+            $popularMedicines = Medicine::with(['company', 'generic', 'category'])
+                ->where('is_published', true)
+                ->where('is_veterinary', false)
+                ->orderByDesc('is_popular')
+                ->orderByRaw("CASE WHEN price_status = 'ok' AND unit_price IS NOT NULL THEN 0 ELSE 1 END")
+                ->orderBy('id')
+                ->take(6)
+                ->get();
 
-        $pricedCountsByGeneric = $this->pricedCountsForSameVariant($popularMedicines);
+            $pricedCountsByGeneric = $this->pricedCountsForSameVariant($popularMedicines);
 
-        // Popular generics (top 6 by human brand count)
-        $popularGenerics = MedicineGeneric::withCount(['medicines' => fn ($q) => $q->where('is_published', true)->where('is_veterinary', false)])
-            ->orderByDesc('medicines_count')
-            ->take(6)
-            ->get();
+            // Fast indexed aggregation instead of correlated withCount across 3,682 generics
+            $topGenCounts = DB::table('medicines')
+                ->select('generic_id', DB::raw('COUNT(*) as cnt'))
+                ->where('is_published', true)
+                ->where('is_veterinary', false)
+                ->whereNotNull('generic_id')
+                ->groupBy('generic_id')
+                ->orderByDesc('cnt')
+                ->limit(6)
+                ->pluck('cnt', 'generic_id');
 
-        // Top companies (top 8 by human medicine count)
-        $topCompanies = MedicineCompany::withCount(['medicines' => fn ($q) => $q->where('is_published', true)->where('is_veterinary', false)])
-            ->orderByDesc('medicines_count')
-            ->take(8)
-            ->get();
+            $popularGenerics = MedicineGeneric::whereIn('id', $topGenCounts->keys())
+                ->get()
+                ->each(fn ($g) => $g->medicines_count = (int) ($topGenCounts[$g->id] ?? 0))
+                ->sortByDesc('medicines_count')
+                ->values();
 
-        // Filter dropdown options for hero search
-        $heroForms = Medicine::where('is_published', true)
-            ->where('is_veterinary', false)
-            ->whereNotNull('dosage_form')
-            ->select('dosage_form')
-            ->distinct()
-            ->orderBy('dosage_form')
-            ->take(20)
-            ->pluck('dosage_form');
+            // Fast indexed aggregation instead of correlated withCount across 843 companies
+            $topCompCounts = DB::table('medicines')
+                ->select('company_id', DB::raw('COUNT(*) as cnt'))
+                ->where('is_published', true)
+                ->where('is_veterinary', false)
+                ->whereNotNull('company_id')
+                ->groupBy('company_id')
+                ->orderByDesc('cnt')
+                ->limit(8)
+                ->pluck('cnt', 'company_id');
 
-        $heroCompanies = MedicineCompany::orderBy('name')->take(50)->get(['id', 'name', 'name_bn', 'short_name', 'slug']);
+            $topCompanies = MedicineCompany::whereIn('id', $topCompCounts->keys())
+                ->get()
+                ->each(fn ($c) => $c->medicines_count = (int) ($topCompCounts[$c->id] ?? 0))
+                ->sortByDesc('medicines_count')
+                ->values();
 
-        // Quick popular search chips from real DB brands
-        $popularTags = $popularMedicines->pluck('brand_name')->unique()->take(5)->values();
+            $heroForms = Medicine::where('is_published', true)
+                ->where('is_veterinary', false)
+                ->whereNotNull('dosage_form')
+                ->select('dosage_form')
+                ->distinct()
+                ->orderBy('dosage_form')
+                ->take(20)
+                ->pluck('dosage_form');
 
-        $stats = [
-            'total_medicines' => Medicine::where('is_published', true)->where('is_veterinary', false)->count(),
-            'expected_allopathic' => MedicineCategory::where('slug', 'allopathic')->value('expected_total') ?? 41723,
-            'total_companies' => MedicineCompany::count(),
-            'total_generics' => MedicineGeneric::count(),
-            'priced_count' => Medicine::where('is_published', true)->where('is_veterinary', false)->where('price_status', 'ok')->count(),
-            'vet_count' => Medicine::where('is_published', true)->where('is_veterinary', true)->count(),
-        ];
+            $heroCompanies = MedicineCompany::orderBy('name')->take(50)->get(['id', 'name', 'name_bn', 'short_name', 'slug']);
+            $popularTags = $popularMedicines->pluck('brand_name')->unique()->take(5)->values();
 
-        return view('medicines.index', compact(
-            'categories',
-            'dosageForms',
-            'popularMedicines',
-            'popularGenerics',
-            'topCompanies',
-            'heroForms',
-            'heroCompanies',
-            'popularTags',
-            'stats',
-            'pricedCountsByGeneric'
-        ));
+            $stats = [
+                'total_medicines' => Medicine::where('is_published', true)->where('is_veterinary', false)->count(),
+                'expected_allopathic' => MedicineCategory::where('slug', 'allopathic')->value('expected_total') ?? 41723,
+                'total_companies' => MedicineCompany::count(),
+                'total_generics' => MedicineGeneric::count(),
+                'priced_count' => Medicine::where('is_published', true)->where('is_veterinary', false)->where('price_status', 'ok')->count(),
+                'vet_count' => Medicine::where('is_published', true)->where('is_veterinary', true)->count(),
+            ];
+
+            return compact(
+                'categories',
+                'dosageForms',
+                'popularMedicines',
+                'popularGenerics',
+                'topCompanies',
+                'heroForms',
+                'heroCompanies',
+                'popularTags',
+                'stats',
+                'pricedCountsByGeneric'
+            );
+        });
+
+        return view('medicines.index', $payload);
     }
 
     /**
@@ -199,12 +221,32 @@ class MedicineController extends Controller
         $pricedCountsByGeneric = $this->pricedCountsForSameVariant($medicines->getCollection());
 
         $filterForms = ['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drop'];
-        $filterCompanies = MedicineCompany::withCount(['medicines' => fn ($q) => $q->where('is_published', true)->where('is_veterinary', $audience === 'vet')])
-            ->orderByDesc('medicines_count')
-            ->take(10)
-            ->get();
-        $filterCategories = MedicineCategory::where('is_active', true)->orderBy('id')->get();
-        $vetCount = Medicine::where('is_published', true)->where('is_veterinary', true)->count();
+        $sidebar = Cache::remember("medicines_all_sidebar_v1_{$audience}", 3600, function () use ($audience) {
+            $isVet = $audience === 'vet';
+            $compCounts = DB::table('medicines')
+                ->select('company_id', DB::raw('COUNT(*) as cnt'))
+                ->where('is_published', true)
+                ->where('is_veterinary', $isVet)
+                ->whereNotNull('company_id')
+                ->groupBy('company_id')
+                ->orderByDesc('cnt')
+                ->limit(10)
+                ->pluck('cnt', 'company_id');
+
+            $filterCompanies = MedicineCompany::whereIn('id', $compCounts->keys())
+                ->get()
+                ->each(fn ($c) => $c->medicines_count = (int) ($compCounts[$c->id] ?? 0))
+                ->sortByDesc('medicines_count')
+                ->values();
+
+            $filterCategories = MedicineCategory::where('is_active', true)->orderBy('id')->get();
+            $vetCount = Medicine::where('is_published', true)->where('is_veterinary', true)->count();
+
+            return compact('filterCompanies', 'filterCategories', 'vetCount');
+        });
+        $filterCompanies = $sidebar['filterCompanies'];
+        $filterCategories = $sidebar['filterCategories'];
+        $vetCount = $sidebar['vetCount'];
 
         return view('medicines.all', compact(
             'medicines',
@@ -299,30 +341,40 @@ class MedicineController extends Controller
         $pricedAlternativesCount = $alternatives->filter(fn ($m) => $m->unit_price !== null)->count();
         $showPriceCompare = $pricedAlternativesCount > 2;
 
-        // Related medicines: STRICTLY same generic OR same therapeutic class + same human/vet audience
+        // Related medicines: indexed generic_id lookup first (avoids 56k-row correlated orWhereHas full-table scan)
         $className = $medicine->therapeutic_class ?: $medicine->generic?->therapeutic_class;
         $related = collect();
-        if ($medicine->generic_id || !empty($className)) {
-            $relatedQuery = Medicine::with(['company', 'generic'])
+        if ($medicine->generic_id) {
+            $related = Medicine::with(['company', 'generic'])
                 ->where('is_published', true)
                 ->where('is_veterinary', (bool) $medicine->is_veterinary)
+                ->where('generic_id', $medicine->generic_id)
                 ->where('id', '!=', $medicine->id)
-                ->where(function ($q) use ($medicine, $className) {
-                    if ($medicine->generic_id) {
-                        $q->where('generic_id', $medicine->generic_id);
-                    }
-                    if (!empty($className)) {
-                        $method = $medicine->generic_id ? 'orWhere' : 'where';
-                        $q->{$method}('therapeutic_class', $className)
-                          ->orWhereHas('generic', fn ($gq) => $gq->where('therapeutic_class', $className));
-                    }
-                });
-
-            $related = $relatedQuery
                 ->orderByRaw("CASE WHEN price_status = 'ok' AND unit_price IS NOT NULL THEN 0 ELSE 1 END")
                 ->orderBy('brand_name')
                 ->take(3)
                 ->get();
+        }
+
+        if ($related->count() < 3 && !empty($className)) {
+            $needed = 3 - $related->count();
+            $excludeIds = $related->pluck('id')->push($medicine->id)->all();
+            $sameClassGenericIds = Cache::remember('gen_ids_class_' . md5($className), 3600, function () use ($className) {
+                return MedicineGeneric::where('therapeutic_class', $className)->limit(20)->pluck('id')->all();
+            });
+
+            if (!empty($sameClassGenericIds)) {
+                $more = Medicine::with(['company', 'generic'])
+                    ->where('is_published', true)
+                    ->where('is_veterinary', (bool) $medicine->is_veterinary)
+                    ->whereIn('generic_id', $sameClassGenericIds)
+                    ->whereNotIn('id', $excludeIds)
+                    ->orderByRaw("CASE WHEN price_status = 'ok' AND unit_price IS NOT NULL THEN 0 ELSE 1 END")
+                    ->orderBy('brand_name')
+                    ->take($needed)
+                    ->get();
+                $related = $related->concat($more);
+            }
         }
 
         $pricedCountsByGeneric = $this->pricedCountsForSameVariant($related->push($medicine));

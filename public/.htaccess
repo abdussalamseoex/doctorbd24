@@ -4,6 +4,13 @@
     </IfModule>
     RewriteEngine On
 
+    # ─── AEO/GEO-Friendly Bad Scraper & Aggressive SEO-Tool Bot Protection ───
+    # Blocks pure bandwidth-draining scrapers at LiteSpeed level (0 PHP/MySQL load).
+    # Keeps Googlebot, Google-Extended, Bingbot, OAI-SearchBot, ChatGPT-User, GPTBot,
+    # PerplexityBot, Claude-SearchBot, Applebot, DuckDuckBot & social bots 100% ALLOWED.
+    RewriteCond %{HTTP_USER_AGENT} (Bytespider|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|Barkrowler|PetalBot|Amazonbot|CCBot|Baiduspider|Sogou|Scrapy|SeznamBot|YandexBot|MegaIndex|SerpstatBot|zgrab|nikto|sqlmap|masscan) [NC]
+    RewriteRule .* - [F,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
