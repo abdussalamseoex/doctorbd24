@@ -97,6 +97,7 @@
                 ['route' => 'admin.medicines.generics.index', 'icon' => 'M9 5l7 7-7 7', 'label' => 'Generics CMS', 'role' => 'admin', 'is_submenu' => true],
                 ['route' => 'admin.medicines.companies.index', 'icon' => 'M9 5l7 7-7 7', 'label' => 'Companies CMS', 'role' => 'admin', 'is_submenu' => true],
                 ['route' => 'admin.medicines.bn-dictionary.index', 'icon' => 'M9 5l7 7-7 7', 'label' => 'Bengali Dictionary', 'role' => 'admin', 'is_submenu' => true],
+                ['route' => 'admin.medicines.import-export.index', 'icon' => 'M9 5l7 7-7 7', 'label' => 'Import / Export', 'role' => 'admin', 'is_submenu' => true],
                 ['route' => 'admin.medicines.verification', 'icon' => 'M9 5l7 7-7 7', 'label' => 'Verification Queue', 'role' => 'admin', 'is_submenu' => true, 'badge' => $pendingMedVerifyCount],
                 ['route' => 'admin.specialties.index', 'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2', 'label' => 'Specialties', 'permission' => 'manage settings'],
                 ['route' => 'admin.locations.index',    'icon' => 'M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z M15 11a3 3 0 11-6 0 3 3 0 016 0z', 'label' => 'Locations', 'permission' => 'manage settings'],

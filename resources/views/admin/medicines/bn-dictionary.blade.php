@@ -16,6 +16,12 @@
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.medicines.import-export.export', array_merge(['module' => 'bn-dictionary'], request()->only(['type', 'q']))) }}" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm transition">
+                ⬇ Export XLSX
+            </a>
+            <a href="{{ route('admin.medicines.import-export.index', ['tab' => 'bn-dictionary']) }}" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition">
+                ⬆ Import XLSX
+            </a>
             <form method="POST" action="{{ route('admin.medicines.bn-dictionary.autofill') }}" onsubmit="return confirm('Auto-fill missing Bengali names across all companies, generics, dosage forms, and curated brands? Verified manual edits will NOT be overwritten.')">
                 @csrf
                 <button type="submit" class="px-4 py-2 rounded-xl bg-[#0a2a44] hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition">

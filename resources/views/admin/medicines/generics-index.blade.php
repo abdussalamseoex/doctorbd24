@@ -9,9 +9,20 @@
             <h2 class="text-xl font-bold text-gray-900 dark:text-white">Generics CMS (15 Clinical Sections)</h2>
             <p class="text-xs text-gray-500">Write clinical monograph content once per generic (English &amp; Bengali) — automatically shared across all brand pages.</p>
         </div>
-        <a href="{{ route('admin.medicines.generics.create') }}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
-            + Add Generic
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.medicines.import-export.export', array_merge(['module' => 'generics'], request()->only(['q', 'content']))) }}" class="px-3.5 py-2 rounded-xl bg-[#0a2a44] hover:bg-slate-800 text-white text-xs font-bold">
+                ⬇ Export XLSX
+            </a>
+            <a href="{{ route('admin.medicines.import-export.index', ['tab' => 'generics']) }}" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                ⬆ Import XLSX
+            </a>
+            <a href="{{ route('admin.medicines.import-export.index', ['tab' => 'images']) }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                🖼 Images ZIP
+            </a>
+            <a href="{{ route('admin.medicines.generics.create') }}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                + Add Generic
+            </a>
+        </div>
     </div>
 
     <form method="GET" class="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 flex flex-wrap gap-3">

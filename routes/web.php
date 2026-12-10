@@ -284,6 +284,15 @@ Route::prefix('admin')
             Route::post('/verification/medicine/{medicine}', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'confirmMedicineStatus'])->name('verification.medicine');
             Route::post('/verification/company/{company}', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'confirmCompanyStatus'])->name('verification.company');
 
+            // Bulk Export / Import (XLSX) & Image ZIP Auto-Match
+            Route::get('/import-export', [\App\Http\Controllers\Admin\AdminMedicineImportExportController::class, 'index'])->name('import-export.index');
+            Route::get('/import-export/export/{module}', [\App\Http\Controllers\Admin\AdminMedicineImportExportController::class, 'export'])->name('import-export.export');
+            Route::get('/import-export/template/{module}', [\App\Http\Controllers\Admin\AdminMedicineImportExportController::class, 'template'])->name('import-export.template');
+            Route::post('/import-export/preview/{module}', [\App\Http\Controllers\Admin\AdminMedicineImportExportController::class, 'previewImport'])->name('import-export.preview');
+            Route::post('/import-export/commit', [\App\Http\Controllers\Admin\AdminMedicineImportExportController::class, 'commitImport'])->name('import-export.commit');
+            Route::post('/import-export/images-zip', [\App\Http\Controllers\Admin\AdminMedicineImportExportController::class, 'importImagesZip'])->name('import-export.images-zip');
+            Route::post('/import-export/backups/{backupId}/restore', [\App\Http\Controllers\Admin\AdminMedicineImportExportController::class, 'restoreBackup'])->name('import-export.restore');
+
             // Individual Medicine Edit / Update / Delete / Rerun (placed after static prefixes)
             Route::get('/{medicine}/edit', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'edit'])->name('edit');
             Route::put('/{medicine}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'update'])->name('update');

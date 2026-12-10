@@ -66,6 +66,10 @@ class MedicineGeneric extends Model
         'seo_keywords',
         'seo_keywords_bn',
         'og_image',
+        'image',
+        'image_alt_en',
+        'image_alt_bn',
+        'content_status',
         'canonical_url',
     ];
 

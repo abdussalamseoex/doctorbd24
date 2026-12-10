@@ -10,16 +10,25 @@
             <p class="text-xs text-gray-500">Manage medicines, auto-assigned DGDA links, MRP prices, price history, and one-click Rerun.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('admin.medicines.create') }}" class="px-4 py-2 rounded-xl bg-[#0a2a44] hover:bg-[#123f63] text-white text-sm font-semibold">
+            <a href="{{ route('admin.medicines.import-export.export', array_merge(['module' => 'medicines'], request()->only(['q', 'category_id', 'price_status', 'dgda_status']))) }}" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+                ⬇ Export XLSX
+            </a>
+            <a href="{{ route('admin.medicines.import-export.index', ['tab' => 'medicines']) }}" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                ⬆ Import XLSX
+            </a>
+            <a href="{{ route('admin.medicines.import-export.index', ['tab' => 'images']) }}" class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">
+                🖼 Images ZIP
+            </a>
+            <a href="{{ route('admin.medicines.create') }}" class="px-4 py-2 rounded-xl bg-[#0a2a44] hover:bg-[#123f63] text-white text-xs font-bold">
                 + Add Medicine
             </a>
-            <a href="{{ route('admin.medicines.generics.index') }}" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+            <a href="{{ route('admin.medicines.generics.index') }}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
                 Generics CMS
             </a>
-            <a href="{{ route('admin.medicines.scraper') }}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+            <a href="{{ route('admin.medicines.scraper') }}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
                 DGDA Auto-Scraper
             </a>
-            <a href="{{ route('admin.medicines.verification') }}" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold">
+            <a href="{{ route('admin.medicines.verification') }}" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">
                 Verification Queue
             </a>
         </div>
