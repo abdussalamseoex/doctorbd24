@@ -121,6 +121,9 @@
                     <a href="{{ app()->getLocale() === 'bn' ? route('bn.diseases.index') : route('diseases.index') }}" class="text-sm transition-colors {{ request()->routeIs('*diseases.*') ? 'font-extrabold text-sky-400' : 'font-medium text-gray-200 hover:text-sky-400' }}">
                         {{ app()->getLocale() === 'bn' ? 'রোগ ও লক্ষণ' : __('Diseases') }}
                     </a>
+                    <a href="{{ app()->getLocale() === 'bn' ? route('bn.medicines.index') : route('medicines.index') }}" class="text-sm transition-colors {{ request()->routeIs('*medicines.*') ? 'font-extrabold text-emerald-400' : 'font-medium text-gray-200 hover:text-emerald-400' }}">
+                        {{ app()->getLocale() === 'bn' ? 'ওষুধ' : __('Medicines') }}
+                    </a>
                     <a href="{{ route('ambulances.index') }}" class="text-sm transition-colors {{ request()->routeIs('ambulances.*') ? 'font-extrabold text-sky-400' : 'font-medium text-gray-200 hover:text-sky-400' }}">
                         {{ __('Ambulance') }}
                     </a>
@@ -231,6 +234,9 @@
                 <a href="{{ app()->getLocale() === 'bn' ? route('bn.diseases.index') : route('diseases.index') }}" class="block px-3 py-2 rounded-lg text-sm {{ request()->routeIs('*diseases.*') ? 'bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 font-bold' : 'text-gray-700 dark:text-gray-300 hover:bg-sky-50 dark:hover:bg-gray-800' }}">
                     {{ app()->getLocale() === 'bn' ? 'রোগ ও স্বাস্থ্য সমস্যা' : __('Diseases & Conditions') }}
                 </a>
+                <a href="{{ app()->getLocale() === 'bn' ? route('bn.medicines.index') : route('medicines.index') }}" class="block px-3 py-2 rounded-lg text-sm {{ request()->routeIs('*medicines.*') ? 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold' : 'text-gray-700 dark:text-gray-300 hover:bg-emerald-50 dark:hover:bg-gray-800' }}">
+                    {{ app()->getLocale() === 'bn' ? 'ওষুধের তালিকা' : __('Medicines') }}
+                </a>
                 <a href="{{ app()->getLocale() === 'bn' ? route('bn.symptom-checker.index') : route('symptom-checker.index') }}" class="block px-3 py-2 rounded-lg text-sm {{ request()->routeIs('*symptom-checker.*') ? 'bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold' : 'text-gray-700 dark:text-gray-300 hover:bg-emerald-50 dark:hover:bg-gray-800' }}">
                     {{ app()->getLocale() === 'bn' ? 'সিম্পটম চেকার' : __('Symptom Checker') }}
                 </a>
@@ -334,6 +340,7 @@
                         <li><a href="{{ route('doctors.index') }}" class="hover:text-sky-400 transition-colors">{{ __('Doctors') }}</a></li>
                         <li><a href="{{ route('hospitals.index') }}" class="hover:text-sky-400 transition-colors">{{ __('Hospitals') }}</a></li>
                         <li><a href="{{ route('diseases.index') }}" class="hover:text-sky-400 transition-colors">{{ __('Diseases & Conditions') }}</a></li>
+                        <li><a href="{{ app()->getLocale() === 'bn' ? route('bn.medicines.index') : route('medicines.index') }}" class="hover:text-emerald-400 transition-colors">{{ app()->getLocale() === 'bn' ? 'ওষুধের তালিকা' : __('Medicines') }}</a></li>
                         <li><a href="{{ route('symptom-checker.index') }}" class="hover:text-sky-400 transition-colors">{{ __('Symptom Checker') }}</a></li>
                         <li><a href="{{ route('ambulances.index') }}" class="hover:text-sky-400 transition-colors">{{ __('Ambulance') }}</a></li>
                         <li><a href="{{ route('blog.index') }}" class="hover:text-sky-400 transition-colors">{{ __('Health Blog') }}</a></li>

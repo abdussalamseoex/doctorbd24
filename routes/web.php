@@ -14,11 +14,13 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Session;
 
-// â”€â”€ API Routes (Public) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── API Routes (Public) ────────────────────────────────────────
 Route::name('api.')->prefix('api')->group(function () {
     Route::get('/districts', [\App\Http\Controllers\Api\LocationController::class, 'getDistricts'])->name('districts');
     Route::get('/areas', [\App\Http\Controllers\Api\LocationController::class, 'getAreas'])->name('areas');
     Route::get('/areas/{area}', [\App\Http\Controllers\Api\LocationController::class, 'show'])->name('areas.show');
+    Route::get('/medicines/autocomplete', [\App\Http\Controllers\MedicineController::class, 'autocomplete'])->name('medicines.autocomplete');
+    Route::get('/v1/medicines', [\App\Http\Controllers\MedicineController::class, 'apiV1Index'])->middleware('throttle:60,1')->name('v1.medicines');
 });
 
 // ── Language Switcher ──────────────────────────────────────────
@@ -110,6 +112,15 @@ $publicRoutes = function () {
         Route::get('/diseases-conditions/{slug}', [\App\Http\Controllers\DiseaseController::class, 'show'])->name('diseases.show');
         Route::get('/symptom-checker', [\App\Http\Controllers\SymptomCheckerController::class, 'index'])->name('symptom-checker.index');
         Route::post('/symptom-checker/check', [\App\Http\Controllers\SymptomCheckerController::class, 'check'])->name('symptom-checker.check');
+
+        // Medicines Directory (DGDA Register Based)
+        Route::get('/medicines', [\App\Http\Controllers\MedicineController::class, 'index'])->name('medicines.index');
+        Route::get('/medicines/all', [\App\Http\Controllers\MedicineController::class, 'all'])->name('medicines.all');
+        Route::get('/medicine/{slug}', [\App\Http\Controllers\MedicineController::class, 'show'])->name('medicines.show');
+        Route::get('/generics', [\App\Http\Controllers\MedicineController::class, 'genericsIndex'])->name('medicines.generics.index');
+        Route::get('/generic/{slug}', [\App\Http\Controllers\MedicineController::class, 'genericShow'])->name('medicines.generics.show');
+        Route::get('/companies', [\App\Http\Controllers\MedicineController::class, 'companiesIndex'])->name('medicines.companies.index');
+        Route::get('/company/{slug}', [\App\Http\Controllers\MedicineController::class, 'companyShow'])->name('medicines.companies.show');
     });
 
     Route::post('/doctors/{doctor}/claim', [\App\Http\Controllers\ClaimRequestController::class, 'store'])->name('doctors.claim')->middleware('auth');
@@ -129,6 +140,8 @@ Route::get('/sitemap/hospitals.xml', [\App\Http\Controllers\SitemapController::c
 Route::get('/sitemap/ambulances.xml', [\App\Http\Controllers\SitemapController::class, 'ambulances']);
 Route::get('/sitemap/blog.xml', [\App\Http\Controllers\SitemapController::class, 'blog']);
 Route::get('/sitemap/diseases.xml', [\App\Http\Controllers\SitemapController::class, 'diseases']);
+Route::get('/sitemap/medicines.xml', [\App\Http\Controllers\SitemapController::class, 'medicines']);
+Route::get('/sitemap/medicines-{page}.xml', [\App\Http\Controllers\SitemapController::class, 'medicines'])->whereNumber('page');
 Route::get('/sitemap/pages-en.xml', [\App\Http\Controllers\SitemapController::class, 'pagesEn']);
 Route::get('/sitemap/pages-bn.xml', [\App\Http\Controllers\SitemapController::class, 'pagesBn']);
 
@@ -230,6 +243,54 @@ Route::prefix('admin')
         Route::post('symptoms/bulk-action', [\App\Http\Controllers\Admin\AdminSymptomController::class, 'bulkAction'])->name('symptoms.bulk-action')->middleware('permission:manage blog');
         Route::resource('symptoms', \App\Http\Controllers\Admin\AdminSymptomController::class)->middleware('permission:manage blog');
 
+        // Medicines & DGDA Auto-Scrape Backend + Full A-to-Z CMS
+        Route::prefix('medicines')->name('medicines.')->middleware('role:admin|editor')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'index'])->name('index');
+            Route::get('/create', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'create'])->name('create');
+            Route::post('/', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'store'])->name('store');
+
+            // Generics 15-Section Bilingual CMS
+            Route::get('/generics', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'genericsIndex'])->name('generics.index');
+            Route::get('/generics/create', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'genericsCreate'])->name('generics.create');
+            Route::post('/generics', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'genericsStore'])->name('generics.store');
+            Route::get('/generics/{generic}/edit', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'genericsEdit'])->name('generics.edit');
+            Route::put('/generics/{generic}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'genericsUpdate'])->name('generics.update');
+            Route::delete('/generics/{generic}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'genericsDestroy'])->name('generics.destroy');
+
+            // Companies CMS
+            Route::get('/companies', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'companiesIndex'])->name('companies.index');
+            Route::get('/companies/create', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'companiesCreate'])->name('companies.create');
+            Route::post('/companies', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'companiesStore'])->name('companies.store');
+            Route::get('/companies/{company}/edit', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'companiesEdit'])->name('companies.edit');
+            Route::put('/companies/{company}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'companiesUpdate'])->name('companies.update');
+            Route::delete('/companies/{company}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'companiesDestroy'])->name('companies.destroy');
+
+            // Bengali Master Dictionary CMS
+            Route::get('/bn-dictionary', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'bnDictionaryIndex'])->name('bn-dictionary.index');
+            Route::post('/bn-dictionary', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'bnDictionaryStore'])->name('bn-dictionary.store');
+            Route::put('/bn-dictionary/{entry}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'bnDictionaryUpdate'])->name('bn-dictionary.update');
+            Route::delete('/bn-dictionary/{entry}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'bnDictionaryDestroy'])->name('bn-dictionary.destroy');
+            Route::post('/bn-dictionary/autofill', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'bnDictionaryAutoFill'])->name('bn-dictionary.autofill');
+
+            // Scraper & Verification
+            Route::get('/scraper', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'scraper'])->name('scraper');
+            Route::post('/scraper/inspect', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'inspectUrl'])->name('scraper.inspect');
+            Route::post('/scraper/save-single', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'saveSinglePrice'])->name('scraper.save-single');
+            Route::post('/scraper/start-bulk', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'startBulk'])->name('scraper.start-bulk');
+            Route::get('/scraper/runs/{run}', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'showRun'])->name('scraper.run');
+            Route::get('/scraper/runs/{run}/status', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'runStatus'])->name('scraper.run-status');
+            Route::get('/scraper/runs/{run}/csv', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'downloadRunCsv'])->name('scraper.run-csv');
+            Route::get('/verification', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'verification'])->name('verification');
+            Route::post('/verification/medicine/{medicine}', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'confirmMedicineStatus'])->name('verification.medicine');
+            Route::post('/verification/company/{company}', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'confirmCompanyStatus'])->name('verification.company');
+
+            // Individual Medicine Edit / Update / Delete / Rerun (placed after static prefixes)
+            Route::get('/{medicine}/edit', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'edit'])->name('edit');
+            Route::put('/{medicine}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'update'])->name('update');
+            Route::delete('/{medicine}', [\App\Http\Controllers\Admin\AdminMedicineCmsController::class, 'destroy'])->name('destroy');
+            Route::post('/{medicine}/rerun', [\App\Http\Controllers\Admin\AdminMedicineScraperController::class, 'rerunSingle'])->name('rerun-single');
+        });
+
         // Specialties
         Route::resource('specialties', \App\Http\Controllers\Admin\AdminSpecialtyController::class)->middleware('permission:manage settings');
         // Locations
@@ -245,9 +306,13 @@ Route::prefix('admin')
         Route::delete('locations/areas/{area}', [\App\Http\Controllers\Admin\AdminLocationController::class, 'destroyArea'])->name('locations.areas.destroy')->middleware('permission:manage settings');
 
         // Join Requests
-        Route::get('join-requests', \App\Http\Controllers\Admin\AdminJoinRequestController::class . '@index')->name('join-requests.index')->middleware('permission:manage users');
-        Route::get('join-requests', \App\Http\Controllers\Admin\AdminJoinRequestController::class . '@index')->name('join-requests.index')->middleware('permission:manage users');
-        Route::patch('join-requests/{id}/{action}', \App\Http\Controllers\Admin\AdminJoinRequestController::class . '@updateStatus')->name('join-requests.status')->middleware('permission:manage users');
+        Route::get('join-requests', [\App\Http\Controllers\Admin\AdminJoinRequestController::class, 'index'])->name('join-requests.index')->middleware('permission:manage users');
+        Route::get('join-requests/{id}', [\App\Http\Controllers\Admin\AdminJoinRequestController::class, 'show'])->whereNumber('id')->name('join-requests.show')->middleware('permission:manage users');
+        Route::get('join-requests/{id}/document', [\App\Http\Controllers\Admin\AdminJoinRequestController::class, 'downloadDocument'])->whereNumber('id')->name('join-requests.document')->middleware('permission:manage users');
+        Route::post('join-requests/{id}/onboard', [\App\Http\Controllers\Admin\AdminJoinRequestController::class, 'approveAndOnboard'])->whereNumber('id')->name('join-requests.onboard')->middleware('permission:manage users');
+        Route::patch('join-requests/{id}/note', [\App\Http\Controllers\Admin\AdminJoinRequestController::class, 'updateNote'])->whereNumber('id')->name('join-requests.note')->middleware('permission:manage users');
+        Route::patch('join-requests/{id}/{action}', [\App\Http\Controllers\Admin\AdminJoinRequestController::class, 'updateStatus'])->whereNumber('id')->whereIn('action', ['approve', 'reject', 'pending'])->name('join-requests.status')->middleware('permission:manage users');
+        Route::delete('join-requests/{id}', [\App\Http\Controllers\Admin\AdminJoinRequestController::class, 'destroy'])->whereNumber('id')->name('join-requests.destroy')->middleware('permission:manage users');
         // Reviews
         Route::get('reviews', \App\Http\Controllers\Admin\AdminReviewController::class . '@index')->name('reviews.index')->middleware('permission:manage reviews');
         Route::patch('reviews/{review}/approve', \App\Http\Controllers\Admin\AdminReviewController::class . '@approve')->name('reviews.approve')->middleware('permission:manage reviews');

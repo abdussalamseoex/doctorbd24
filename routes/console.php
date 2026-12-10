@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote')->hourly();
 
 Schedule::command('blog:publish-scheduled')->everyMinute();
+
+// Weekly automatic DGDA medicine price rerun & removed-medicine check
+Schedule::command('medicines:dgda-rerun')->weekly();

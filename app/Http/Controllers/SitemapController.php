@@ -55,6 +55,52 @@ class SitemapController extends Controller
         return response($content, 200)->header('Content-Type', 'application/xml; charset=utf-8');
     }
 
+    public function medicines(int $page = 1): StreamedResponse
+    {
+        $page = max(1, min(2, $page));
+        $perChunk = 35000;
+
+        return response()->stream(function () use ($page, $perChunk) {
+            @ini_set('memory_limit', '512M');
+            echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+            echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+            $baseUrl = rtrim(config('app.url') ?: url('/'), '/');
+
+            if ($page === 1) {
+                foreach (['/medicines', '/medicines/all', '/generics', '/companies'] as $static) {
+                    echo "  <url><loc>{$baseUrl}{$static}</loc><changefreq>daily</changefreq><priority>0.8</priority></url>\n";
+                }
+
+                foreach (\App\Models\MedicineGeneric::select('slug', 'updated_at')->orderBy('id')->cursor() as $g) {
+                    $slug = htmlspecialchars($g->slug, ENT_XML1, 'UTF-8');
+                    $lastmod = $g->updated_at ? $g->updated_at->toAtomString() : now()->toAtomString();
+                    echo "  <url><loc>{$baseUrl}/generic/{$slug}</loc><lastmod>{$lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n";
+                }
+
+                foreach (\App\Models\MedicineCompany::select('slug', 'updated_at')->orderBy('id')->cursor() as $c) {
+                    $slug = htmlspecialchars($c->slug, ENT_XML1, 'UTF-8');
+                    $lastmod = $c->updated_at ? $c->updated_at->toAtomString() : now()->toAtomString();
+                    echo "  <url><loc>{$baseUrl}/company/{$slug}</loc><lastmod>{$lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n";
+                }
+            }
+
+            $offset = ($page - 1) * $perChunk;
+            $query = \App\Models\Medicine::where('is_published', true)
+                ->select('slug', 'updated_at')
+                ->orderBy('id')
+                ->skip($offset)
+                ->take($perChunk);
+
+            foreach ($query->cursor() as $m) {
+                $slug = htmlspecialchars($m->slug, ENT_XML1, 'UTF-8');
+                $lastmod = $m->updated_at ? $m->updated_at->toAtomString() : now()->toAtomString();
+                echo "  <url><loc>{$baseUrl}/medicine/{$slug}</loc><lastmod>{$lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n";
+            }
+
+            echo "</urlset>\n";
+        }, 200, ['Content-Type' => 'application/xml; charset=utf-8']);
+    }
+
     public function pagesEn(): StreamedResponse
     {
         @ini_set('memory_limit', '512M');

@@ -21,6 +21,14 @@
         <lastmod>{{ now()->toAtomString() }}</lastmod>
     </sitemap>
     <sitemap>
+        <loc>{{ url('/sitemap/medicines-1.xml') }}</loc>
+        <lastmod>{{ now()->toAtomString() }}</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>{{ url('/sitemap/medicines-2.xml') }}</loc>
+        <lastmod>{{ now()->toAtomString() }}</lastmod>
+    </sitemap>
+    <sitemap>
         <loc>{{ url('/sitemap/pages-en.xml') }}</loc>
         <lastmod>{{ now()->toAtomString() }}</lastmod>
     </sitemap>
